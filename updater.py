@@ -56,6 +56,11 @@ def download_and_run(repo: str, url: str):
             urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]}), timeout=120) as r:
         while chunk := r.read(1 << 16):
             f.write(chunk)
-    cmd = f'ping -n 4 127.0.0.1 >nul & "{path}" /SILENT /SUPPRESSMSGBOXES /NORESTART'
-    subprocess.Popen(["cmd", "/c", cmd], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW,
+    subprocess.Popen(launch_command(path), creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW,
                      close_fds=True)
+
+
+def launch_command(path: str) -> str:
+    """ต้องส่งเป็นสตริงเดียว: ถ้าส่งเป็น list Python จะใส่ \\" ซึ่ง cmd อ่านไม่ออก แล้วตัวติดตั้งจะไม่ถูกเรียก"""
+    return f'cmd /c "ping -n 4 127.0.0.1 >nul & "{path}" /SILENT /SUPPRESSMSGBOXES /NORESTART"'
+

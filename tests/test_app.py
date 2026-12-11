@@ -105,3 +105,14 @@ def test_page_script_is_valid_javascript(tmp_path):
     js.write_text("\n".join(re.findall(r"<script>(.*?)</script>", html, re.S)), encoding="utf-8")
     r = subprocess.run([node, "--check", str(js)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
+
+
+def test_update_launch_command_runs_target(tmp_path):
+    """คำสั่งที่ใช้เรียกตัวติดตั้งต้องรันได้จริงผ่าน cmd (เคยพังเพราะการใส่เครื่องหมายคำพูด)"""
+    import subprocess
+    import updater
+    bat = tmp_path / "fake setup.bat"
+    proof = tmp_path / "proof.txt"
+    bat.write_text(f'@echo %* > "{proof}"\n', encoding="ascii")
+    subprocess.run(updater.launch_command(str(bat)).replace("-n 4", "-n 1"), timeout=30)
+    assert "/SILENT" in proof.read_text()
