@@ -36,6 +36,35 @@ def _shrink_blank(xml: str, label: str, n: int) -> str:
     return pat.sub(lambda m: m.group(1) + " " * max(2, len(m.group(2)) - n) + m.group(3), xml, count=1)
 
 
+# ความกว้างบรรทัด "ตอนที่ ... ราชกิจจานุเบกษา <วันที่>" ในเซลล์: วัดจาก Word ได้ว่า
+# ขนาดฟอนต์(pt) x ความกว้างข้อความ <= ~570 จึงไม่ตัดบรรทัด (ตัดเมื่อ >= 576)
+# ความกว้าง: ตัวอักษรละ 1, ช่องว่าง/จุด ละ 0.5, ไม่นับสระบน/ล่าง วรรณยุกต์
+_LINE_BUDGET = 555
+_MIN_PT = 12
+_COMBINING = set(map(chr, [0x0E31, *range(0x0E34, 0x0E3B), *range(0x0E47, 0x0E4F)]))
+
+
+def _line_width(t: str) -> float:
+    return sum(0.5 if ch in " ." else 1 for ch in t if ch not in _COMBINING)
+
+
+def _fit_last_line(cell: str, award) -> str:
+    """ย่อฟอนต์บรรทัด ตอนที่ ให้พอดี 1 บรรทัด (ถ้าตัดบรรทัด ฟอร์มจะล้นไปหน้า 2)"""
+    paras = re.findall(r"<w:p[ >].*?</w:p>", cell, re.S)
+    last = paras[-1]
+    sizes = [int(v) for v in re.findall(r'<w:szCs w:val="(\d+)"/>', last)]
+    if not sizes:
+        return cell
+    base = max(sizes) / 2
+    n = _line_width(f"ตอนที่ {award.section} ราชกิจจานุเบกษา {award.gazette_date} .")
+    pt = max(_MIN_PT, min(base, int(2 * _LINE_BUDGET / n) / 2))
+    if pt >= base:
+        return cell
+    hp = int(pt * 2)
+    new = re.sub(r'(<w:sz(?:Cs)? w:val=")\d+("/>)', lambda m: f"{m.group(1)}{hp}{m.group(2)}", last)
+    return cell.replace(last, new, 1)
+
+
 def _rpr_of(xml: str, label: str) -> str:
     m = re.search(r"<w:r(?: [^>]*)?>(<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>)<w:t>" + re.escape(label) + "</w:t>", xml, re.S)
     return m.group(1) if m else ""
@@ -70,6 +99,9 @@ def _fill_row(row: str, award) -> str:
     c2 = _shrink_blank(c2, "หน้า", over)
     c2, over = _fill_blank(c2, "ที่", award.section)
     c2 = _shrink_blank(c2, "บกษา", over)
+    if award.gazette_date:
+        c2, _ = _fill_blank(c2, "บกษา", award.gazette_date)
+        c2 = _fit_last_line(c2, award)
     return row.replace(cells[2], c2, 1)
 
 

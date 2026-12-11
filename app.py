@@ -61,7 +61,8 @@ def person_view(p):
         rows.append({"abbr": abbr, "name": name,
                      "received": data.received_date(a.year) if a else "",
                      "page": a.page if a else "", "volume_no": a.volume_no if a else "",
-                     "book": a.book if a else "", "section": a.section if a else ""})
+                     "book": a.book if a else "", "section": a.section if a else "",
+                     "gazette_date": a.gazette_date if a else ""})
     return {"key": p.key, "display": f"{p.prefix}{p.first} {p.last}", "unit": ", ".join(p.units),
             "position": p.position, "rows": rows, "warnings": p.warnings}
 

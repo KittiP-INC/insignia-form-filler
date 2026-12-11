@@ -103,3 +103,31 @@ def test_failed_fill_keeps_previous_file(tmp_path, monkeypatch):
         pass
     assert out.read_bytes() == b"previous good file"
     assert [f.name for f in tmp_path.iterdir()] == ["out.docx"]
+
+
+def test_gazette_date_after_rajchakitcha(tmp_path):
+    p = person(awards=[Award("ท.ม.", "2560", "134", "52 ข", "85", "6/2", "16 ต.ค. 2560")])
+    _, xml = make(tmp_path, p)
+    row = text(re.findall(r"<w:tr[ >].*?</w:tr>", xml, re.S)[7])
+    assert "ราชกิจจานุเบกษา 16 ต.ค. 2560 ." in row
+
+
+def _line_sizes(xml, i):
+    row = re.findall(r"<w:tr[ >].*?</w:tr>", xml, re.S)[i]
+    cell = re.findall(r"<w:tc>.*?</w:tc>", row, re.S)[2]
+    last = re.findall(r"<w:p[ >].*?</w:p>", cell, re.S)[-1]
+    return set(re.findall(r'<w:szCs w:val="(\d+)"/>', last))
+
+
+def test_long_gazette_line_shrinks_font_only_that_line(tmp_path):
+    p = person(awards=[Award("ท.ม.", "2565", "140", "พิเศษ 103 ง", "228", "6/1", "21 พ.ย. 2566"),
+                       Award("บ.ม.", "2549", "124", "10 ข", "221", "6")])
+    _, xml = make(tmp_path, p)
+    small = _line_sizes(xml, 7)
+    from fill_form import _LINE_BUDGET, _line_width
+    pt = int(small.pop()) / 2
+    assert len(small) == 0 and 12 <= pt < 18
+    assert pt * _line_width("ตอนที่ พิเศษ 103 ง ราชกิจจานุเบกษา 21 พ.ย. 2566 .") <= _LINE_BUDGET
+    assert _line_sizes(xml, 1) == {"36"}  # ไม่มีวันประกาศ → ขนาดเดิม
+    row = re.findall(r"<w:tr[ >].*?</w:tr>", xml, re.S)[7]
+    assert re.findall(r'<w:szCs w:val="(\d+)"/>', row)[0] == "36"  # บรรทัด หน้า ไม่ถูกย่อ

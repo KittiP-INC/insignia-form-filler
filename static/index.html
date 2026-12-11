@@ -123,9 +123,9 @@ async function select(key) {
     <h2 style="margin:0">${esc(p.display)}</h2>
     <div class="muted">${esc(p.unit)}${p.position ? " · " + esc(p.position) : ""}</div>
     ${p.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join("")}
-    <table><tr><th>ชั้นตรา</th><th>รับเมื่อ</th><th>หน้า</th><th>เล่มที่</th><th>เล่ม</th><th>ตอนที่</th></tr>
+    <table><tr><th>ชั้นตรา</th><th>รับเมื่อ</th><th>หน้า</th><th>เล่มที่</th><th>เล่ม</th><th>ตอนที่</th><th>วันประกาศ รจก.</th></tr>
     ${p.rows.map(r => `<tr class="${r.received || r.page ? "" : "no"}"><td>${esc(r.name)} (${esc(r.abbr)})</td>
-      <td>${esc(r.received)}</td><td>${esc(r.page)}</td><td>${esc(r.volume_no)}</td><td>${esc(r.book)}</td><td>${esc(r.section)}</td></tr>`).join("")}
+      <td>${esc(r.received)}</td><td>${esc(r.page)}</td><td>${esc(r.volume_no)}</td><td>${esc(r.book)}</td><td>${esc(r.section)}</td><td>${esc(r.gazette_date)}</td></tr>`).join("")}
     </table>
     <p><button class="primary" id="gen">สร้างฟอร์ม และเปิดใน Word</button></p>
     <div id="msg"></div>`;

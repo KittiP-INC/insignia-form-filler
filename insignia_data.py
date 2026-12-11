@@ -34,6 +34,13 @@ _INVISIBLE = re.compile("[" + "".join(map(chr, [*range(0, 9), 11, 12, *range(14,
 
 COLUMNS = ["คำนำหน้า", "ชื่อ", "สกุล", "สังกัด", "ตำแหน่ง", "ปี พ.ศ.",
            "ชั้นตรา", "เล่ม", "ตอน", "หน้า", "เล่มที่"]
+GAZETTE_DATE = "วันประกาศใน รจก."  # ไม่บังคับ — ไฟล์เก่าที่ไม่มีคอลัมน์นี้ยังใช้ได้
+OPTIONAL_COLUMNS = [GAZETTE_DATE]
+
+THAI_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+               "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"]
+THAI_MONTHS_ABBR = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+                    "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
 
 
 def clean(v) -> str:
@@ -64,6 +71,26 @@ def _volume_no(v) -> str:
     return clean(v)
 
 
+def _thai_year(y: int) -> int:
+    if y < 100:
+        return 2500 + y  # 64 → 2564
+    return y + 543 if y < 2400 else y  # ปี ค.ศ. → พ.ศ.
+
+
+def gazette_date(v) -> str:
+    """วันประกาศในราชกิจจาฯ → "31 มี.ค. 2565" (ชีตมีทั้งวันที่จริงและข้อความหลายแบบ)"""
+    if isinstance(v, (datetime.datetime, datetime.date)):
+        return f"{v.day} {THAI_MONTHS_ABBR[v.month - 1]} {_thai_year(v.year)}"
+    s = clean(v)
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})", s)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return f"{int(m.group(1))} {THAI_MONTHS_ABBR[int(m.group(2)) - 1]} {_thai_year(int(m.group(3)))}"
+    # ข้อความในชีตใช้ชื่อเดือนเต็ม → ตัวย่อ
+    for full, abbr in zip(THAI_MONTHS, THAI_MONTHS_ABBR):
+        s = re.sub(full + r"\.?", abbr, s)
+    return s
+
+
 def _page(v) -> str:
     return re.sub(r"^หน้า\s*", "", clean(v))
 
@@ -90,6 +117,7 @@ class Award:
     section: str
     page: str
     volume_no: str
+    gazette_date: str = ""
 
 
 @dataclass
@@ -141,7 +169,8 @@ def group_people(rows) -> dict:
                   clean(_not_date(r.get("เล่ม"), "เล่ม", cls, w)),
                   clean(_not_date(r.get("ตอน"), "ตอน", cls, w)),
                   _page(_not_date(r.get("หน้า"), "หน้า", cls, w)),
-                  _volume_no(r.get("เล่มที่")))
+                  _volume_no(r.get("เล่มที่")),
+                  gazette_date(r.get(GAZETTE_DATE)))
         if a not in p.awards:
             p.awards.append(a)
             p.warnings += w
@@ -152,7 +181,7 @@ def group_people(rows) -> dict:
             same = [a for a in p.awards if a.cls == abbr]
             if len(same) > 1:
                 used = p.award_for(abbr)
-                desc = " / ".join(f"ปี {a.year or '?'} หน้า {a.page or '-'} เล่มที่ {a.volume_no or '-'} เล่ม {a.book or '-'} ตอน {a.section or '-'}" for a in same)
+                desc = " / ".join(f"ปี {a.year or '?'} ประกาศ {a.gazette_date or '-'} หน้า {a.page or '-'} เล่มที่ {a.volume_no or '-'} เล่ม {a.book or '-'} ตอน {a.section or '-'}" for a in same)
                 p.warnings.append(f"ชั้น {abbr} มีข้อมูลมากกว่า 1 แถวและไม่ตรงกัน ({desc}) — ใช้แถวปี {used.year or '?'}")
     return people
 
@@ -177,6 +206,9 @@ def load_rows(path: str, sheet: str) -> list:
             if col not in header:
                 raise ValueError(f"ไม่พบคอลัมน์ \"{col}\" ในชีต {sheet}")
             idx[col] = header.index(col)  # ใช้คอลัมน์แรกถ้าชื่อซ้ำ
+        for col in OPTIONAL_COLUMNS:
+            if col in header:
+                idx[col] = header.index(col)
         return [{c: (r[i] if i < len(r) else None) for c, i in idx.items()} for r in it]
     finally:
         wb.close()

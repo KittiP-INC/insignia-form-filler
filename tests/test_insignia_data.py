@@ -162,3 +162,22 @@ def test_local_config_overrides_and_validates(tmp_path, monkeypatch):
     assert insignia_data.load_config()["sheet_url"].endswith("abc_123/edit")
     with pytest.raises(ValueError):
         insignia_data.save_sheet_url("https://evil.example/x")
+
+
+def test_gazette_date_formats():
+    from insignia_data import gazette_date
+    assert gazette_date(datetime.datetime(2565, 3, 31)) == "31 มี.ค. 2565"
+    assert gazette_date(datetime.datetime(2021, 5, 1)) == "1 พ.ค. 2564"  # ปี ค.ศ.
+    assert gazette_date("1/5/64") == "1 พ.ค. 2564"
+    assert gazette_date("23/7/2548") == "23 ก.ค. 2548"
+    assert gazette_date(" 9 พฤษภาคม 2560 ") == "9 พ.ค. 2560"
+    assert gazette_date("21 พฤศจิกายน 2566") == "21 พ.ย. 2566"
+    assert gazette_date("1 มกราคม 2560") == "1 ม.ค. 2560"
+    assert gazette_date("-") == "" and gazette_date(None) == ""
+
+
+def test_group_reads_gazette_date():
+    r = row("สมศรี", "ดีมาก", "ท.ม.")
+    r["วันประกาศใน รจก."] = datetime.datetime(2560, 10, 16)
+    p = group_people([r])["สมศรี ดีมาก"]
+    assert p.award_for("ท.ม.").gazette_date == "16 ต.ค. 2560"
