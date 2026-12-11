@@ -74,8 +74,7 @@ async function checkUpdate() {
     <button id="upd" onclick="applyUpdate()">อัปเดตเลย</button></div>`;
 }
 async function applyUpdate() {
-  if (!confirm("โปรแกรมจะดาวน์โหลดเวอร์ชันใหม่ ปิดตัวเอง ติดตั้ง แล้วเปิดใหม่เอง
-ตกลงไหม?")) return;
+  if (!confirm("โปรแกรมจะดาวน์โหลดเวอร์ชันใหม่ ปิดตัวเอง ติดตั้ง แล้วเปิดใหม่เอง\nตกลงไหม?")) return;
   $("#upd").disabled = true;
   $("#upd").textContent = "กำลังดาวน์โหลด...";
   const r = await (await fetch("/api/update/apply", {method: "POST", body: "{}"})).json();
@@ -85,8 +84,7 @@ async function applyUpdate() {
 }
 
 async function setSheet() {
-  const url = prompt("วางลิงก์ Google Sheet (ชีตต้องแชร์แบบ \"ทุกคนที่มีลิงก์ดูได้\")
-เว้นว่าง = ไม่ใช้ Google Sheet");
+  const url = prompt("วางลิงก์ Google Sheet (ชีตต้องแชร์แบบ \"ทุกคนที่มีลิงก์ดูได้\")\nเว้นว่าง = ไม่ใช้ Google Sheet");
   if (url === null) return;
   $("#source").textContent = "กำลังโหลดข้อมูล...";
   const r = await (await fetch("/api/sheet", {method: "POST", body: JSON.stringify({url})})).json();

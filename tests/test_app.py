@@ -90,3 +90,18 @@ def test_pick_asset_only_from_own_repo():
 def test_update_check_disabled_when_not_frozen(server):
     status, body = call(server, "GET", "/api/update")
     assert status == 200 and body["latest"] == "" and body["current"]
+
+
+def test_page_script_is_valid_javascript(tmp_path):
+    """สคริปต์ในหน้าเว็บพังทั้งหน้าถ้ามี syntax error (เช่น ขึ้นบรรทัดใหม่กลาง string)"""
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("ไม่มี node")
+    html = open(os.path.join(app.HERE, "static", "index.html"), encoding="utf-8").read()
+    js = tmp_path / "page.js"
+    js.write_text("\n".join(re.findall(r"<script>(.*?)</script>", html, re.S)), encoding="utf-8")
+    r = subprocess.run([node, "--check", str(js)], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
