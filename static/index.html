@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>กรอกแบบฟอร์มเครื่องราชอิสริยาภรณ์</title>
+<style>
+  body { font-family: "TH Sarabun New", "Sarabun", Tahoma, sans-serif; font-size: 18px; margin: 0; background: #f4f5f7; color: #222; }
+  header { background: #7a1f2b; color: #fff; padding: 14px 24px; }
+  header h1 { margin: 0; font-size: 24px; font-weight: 600; }
+  #update .bar { background: #fff8e1; color: #222; border-radius: 6px; padding: 8px 12px; margin-top: 8px; font-size: 16px; }
+  #update .bar button { background: #2e7d32; color: #fff; margin-left: 8px; }
+  #ver { font-size: 14px; opacity: .7; font-weight: normal; }
+  #source { font-size: 15px; opacity: .9; margin-top: 4px; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 20px 24px; max-width: 1200px; }
+  .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 16px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid #bbb; border-radius: 6px; }
+  #results { list-style: none; padding: 0; margin: 10px 0 0; max-height: 70vh; overflow: auto; }
+  #results li { padding: 8px 10px; border-radius: 6px; cursor: pointer; border-bottom: 1px solid #eee; }
+  #results li:hover, #results li.sel { background: #f7e9eb; }
+  #results .sub { font-size: 15px; color: #666; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #faf3f4; }
+  tr.no td { color: #aaa; }
+  .warn { background: #fff4e5; border-left: 4px solid #e67e00; padding: 8px 12px; margin: 10px 0; }
+  .err { background: #fdecea; border-left: 4px solid #c62828; padding: 8px 12px; margin: 10px 0; }
+  .ok { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 8px 12px; margin: 10px 0; }
+  button { font: inherit; padding: 8px 18px; border-radius: 6px; border: 0; cursor: pointer; }
+  .primary { background: #7a1f2b; color: #fff; font-size: 20px; }
+  .primary:disabled { opacity: .5; cursor: wait; }
+  .link { background: none; color: #fff; text-decoration: underline; padding: 0; font-size: 15px; }
+  .muted { color: #777; }
+</style>
+</head>
+<body>
+<header>
+  <h1>กรอกแบบฟอร์มการได้รับเครื่องราชอิสริยาภรณ์</h1>
+  <div id="source">กำลังโหลด...</div>
+  <div id="update"></div>
+  <input type="file" id="xlsx" accept=".xlsx" hidden onchange="upload(this)">
+</header>
+<main>
+  <section class="card">
+    <label for="q">ค้นหาชื่อ หรือ นามสกุล</label>
+    <input id="q" placeholder="พิมพ์บางส่วนของชื่อ/สกุล" autofocus autocomplete="off">
+    <div id="count" class="muted"></div>
+    <ul id="results"></ul>
+  </section>
+  <section class="card" id="detail"><p class="muted">เลือกรายชื่อทางซ้ายเพื่อดูข้อมูลก่อนสร้างฟอร์ม</p></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let timer, current;
+
+function showStatus(s) {
+  $("#source").innerHTML = (s.error ? `<b>${esc(s.error)}</b>` : `ข้อมูลจาก: ${esc(s.source)} — ${s.count} คน`) +
+    ` &nbsp; <button class="link" onclick="reload()">โหลดข้อมูลใหม่จาก Google Sheet</button>` +
+    ` &nbsp; <button class="link" onclick="setSheet()">ตั้งลิงก์ Google Sheet</button>` +
+    ` &nbsp; <button class="link" onclick="$('#xlsx').click()">เลือกไฟล์ Excel เอง...</button>`;
+}
+async function status() { showStatus(await (await fetch("/api/status")).json()); }
+async function reload() {
+  $("#source").textContent = "กำลังโหลดข้อมูลใหม่...";
+  showStatus(await (await fetch("/api/reload", {method: "POST", body: "{}"})).json());
+  search();
+}
+
+async function checkUpdate() {
+  const u = await (await fetch("/api/update")).json();
+  if (u.current) $("h1").insertAdjacentHTML("beforeend", ` <span id="ver">v${esc(u.current)}</span>`);
+  if (!u.latest) return;
+  $("#update").innerHTML = `<div class="bar">มีโปรแกรมเวอร์ชันใหม่ <b>v${esc(u.latest)}</b>
+    <button id="upd" onclick="applyUpdate()">อัปเดตเลย</button></div>`;
+}
+async function applyUpdate() {
+  if (!confirm("โปรแกรมจะดาวน์โหลดเวอร์ชันใหม่ ปิดตัวเอง ติดตั้ง แล้วเปิดใหม่เอง
+ตกลงไหม?")) return;
+  $("#upd").disabled = true;
+  $("#upd").textContent = "กำลังดาวน์โหลด...";
+  const r = await (await fetch("/api/update/apply", {method: "POST", body: "{}"})).json();
+  $("#update").innerHTML = r.error
+    ? `<div class="bar">อัปเดตไม่สำเร็จ: ${esc(r.error)}</div>`
+    : `<div class="bar">กำลังติดตั้งเวอร์ชันใหม่... โปรแกรมจะเปิดหน้าใหม่ให้เอง ปิดแท็บนี้ได้เลย</div>`;
+}
+
+async function setSheet() {
+  const url = prompt("วางลิงก์ Google Sheet (ชีตต้องแชร์แบบ \"ทุกคนที่มีลิงก์ดูได้\")
+เว้นว่าง = ไม่ใช้ Google Sheet");
+  if (url === null) return;
+  $("#source").textContent = "กำลังโหลดข้อมูล...";
+  const r = await (await fetch("/api/sheet", {method: "POST", body: JSON.stringify({url})})).json();
+  if (r.error && r.count === undefined) { await status(); alert(r.error); return; }
+  showStatus(r);
+  search();
+}
+
+async function upload(inp) {
+  const f = inp.files[0];
+  inp.value = "";
+  if (!f) return;
+  $("#source").textContent = `กำลังอ่านไฟล์ ${f.name}...`;
+  const r = await (await fetch("/api/upload", {method: "POST", body: f})).json();
+  if (r.error) { await status(); alert("ใช้ไฟล์นี้ไม่ได้: " + r.error); return; }
+  showStatus(r);
+  search();
+}
+
+async function search() {
+  const q = $("#q").value.trim();
+  if (!q) { $("#results").innerHTML = ""; $("#count").textContent = ""; return; }
+  const r = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
+  $("#count").textContent = r.total ? `พบ ${r.total} คน` + (r.total > 50 ? " (แสดง 50 คนแรก)" : "") : "ไม่พบรายชื่อ";
+  $("#results").innerHTML = r.items.map(p =>
+    `<li data-key="${esc(p.key)}"><div>${esc(p.display)}</div>
+     <div class="sub">${esc(p.unit)}${p.position ? " · " + esc(p.position) : ""} · ได้รับ ${p.n} ชั้น</div></li>`).join("");
+  if (r.items.length === 1) select(r.items[0].key);
+}
+
+async function select(key) {
+  current = key;
+  document.querySelectorAll("#results li").forEach(li => li.classList.toggle("sel", li.dataset.key === key));
+  const p = await (await fetch("/api/person?key=" + encodeURIComponent(key))).json();
+  $("#detail").innerHTML = `
+    <h2 style="margin:0">${esc(p.display)}</h2>
+    <div class="muted">${esc(p.unit)}${p.position ? " · " + esc(p.position) : ""}</div>
+    ${p.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join("")}
+    <table><tr><th>ชั้นตรา</th><th>รับเมื่อ</th><th>หน้า</th><th>เล่มที่</th><th>เล่ม</th><th>ตอนที่</th></tr>
+    ${p.rows.map(r => `<tr class="${r.received || r.page ? "" : "no"}"><td>${esc(r.name)} (${esc(r.abbr)})</td>
+      <td>${esc(r.received)}</td><td>${esc(r.page)}</td><td>${esc(r.volume_no)}</td><td>${esc(r.book)}</td><td>${esc(r.section)}</td></tr>`).join("")}
+    </table>
+    <p><button class="primary" id="gen">สร้างฟอร์ม และเปิดใน Word</button></p>
+    <div id="msg"></div>`;
+  $("#gen").onclick = generate;
+}
+
+async function generate() {
+  const btn = $("#gen"); btn.disabled = true; btn.textContent = "กำลังสร้าง...";
+  try {
+    const res = await fetch("/api/generate", {method: "POST", body: JSON.stringify({key: current})});
+    const r = await res.json();
+    $("#msg").innerHTML = res.ok
+      ? `<div class="ok">สร้างแล้ว และกำลังเปิดใน Word: ${esc(r.path)}</div>`
+      : `<div class="err">${esc(r.error)}</div>`;
+  } catch (e) {
+    $("#msg").innerHTML = `<div class="err">ติดต่อโปรแกรมไม่ได้ — หน้าต่างสีดำยังเปิดอยู่ไหม? (${esc(e.message)})</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "สร้างฟอร์ม และเปิดใน Word";
+  }
+}
+
+$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 200); });
+$("#results").addEventListener("click", e => { const li = e.target.closest("li"); if (li) select(li.dataset.key); });
+status();
+checkUpdate();
+</script>
+</body>
+</html>

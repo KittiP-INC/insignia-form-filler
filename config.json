@@ -1,0 +1,7 @@
+{
+  "sheet_url": "",
+  "sheet_name": "ขรกAll",
+  "fallback_xlsx": "INSIGNIA.xlsx",
+  "template": "แบบฟอร์มการได้รับเครื่องราชอิสริยาภรณ์.docx",
+  "output_dir": "output"
+}

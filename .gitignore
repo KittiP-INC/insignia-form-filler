@@ -1,0 +1,9 @@
+build/
+dist/
+output/
+INSIGNIA.xlsx
+.pytest_cache/
+__pycache__/
+~$*
+config.local.json
+docs/

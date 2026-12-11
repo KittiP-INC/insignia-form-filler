@@ -1,0 +1,9 @@
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+set PY=python
+where python >nul 2>nul || set PY=py -3
+%PY% -m pip install openpyxl
+echo.
+echo Done. / ติดตั้งเสร็จแล้ว
+pause
